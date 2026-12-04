@@ -1,0 +1,20 @@
+# Lab data: real Wazuh alerts, AI outputs, logs - never published
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local tooling
+.claude/
+.vscode/
+.idea/
+
+# MITRE STIX source bundle (large; regenerate with mitre_ingest.py --download)
+enterprise-attack.json

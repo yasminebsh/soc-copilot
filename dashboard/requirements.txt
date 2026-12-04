@@ -1,0 +1,5 @@
+streamlit>=1.40,<2.0
+# pandas 3.x wheels were blocked by Windows Smart App Control on the dev PC; 2.2.x works.
+pandas>=2.2,<2.3
+plotly>=5.20,<8.0
+requests>=2.28

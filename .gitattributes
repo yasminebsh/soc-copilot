@@ -1,0 +1,3 @@
+# Keep Unix line endings: the pipeline runs on the Ubuntu Wazuh VM.
+* text=auto eol=lf
+*.db binary
