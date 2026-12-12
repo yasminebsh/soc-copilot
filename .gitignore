@@ -18,3 +18,6 @@ venv/
 
 # MITRE STIX source bundle (large; regenerate with mitre_ingest.py --download)
 enterprise-attack.json
+
+# Evaluation run outputs
+eval/results*.json

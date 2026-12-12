@@ -12,7 +12,7 @@ Design and audit: [`docs/V6_AUDIT_AND_ARCHITECTURE.md`](docs/V6_AUDIT_AND_ARCHIT
 | 3c | Correlation engine, incidents | done |
 | 4 | Incident-level LLM analysis | done |
 | 5 | Dashboard | done |
-| 6 | Evaluation | next |
+| 6 | Evaluation harness | done (run the lab scenarios to produce results) |
 
 ## Files (phase 3a)
 
@@ -92,6 +92,22 @@ All alert and AI text is HTML-escaped before rendering.
 `report` always shows the report for the incident's *current* content: the AI version if it is up to date, otherwise the deterministic report marked `outdated` / `error` / `not_analyzed`.
 
 Known limitations (to measure in phase 6): no cross-host (lateral movement) chaining yet; a login without a source IP (e.g. PAM session) cannot raise an incident to "access gained"; tool fingerprints are user-agent based and spoofable (weak evidence, +5 only); thresholds and the 60-min timeout are initial values to calibrate on the lab scenarios.
+
+## Evaluation (phase 6)
+
+Measures how well correlation reconstructs incidents against a hand-written ground truth.
+
+- `eval/ground_truth.jsonl` — one scenario per line: attacker IP, targets, UTC time window, and whether an incident is expected. Template pre-filled with the brief's six scenarios; set the real timestamps (`date -u` on the attacker around each run) and the target agent names.
+- `eval/evaluate.py` — read-only scorer: pairwise correlation precision/recall/F1 over event groups, false merges, benign false positives, per-scenario outcome, plus duplicate-processing rate, pipeline timing, LLM inference time and validation totals.
+- `eval/scenarios.md` — the workflow and the scenario list.
+- `tests/test_evaluate.py`.
+
+```bash
+# after running the lab scenarios and: ingest -> group -> correlate (-> analyze)
+python3 eval/evaluate.py --db data/soc_v6.db --ground-truth eval/ground_truth.jsonl --json eval/results.json
+```
+
+The key checks the brief insists on: **false merges = 0** (a shared attacker IP must not merge attacks on different targets) and **benign false positives = 0** (benign activity must not form an incident). Tune with `correlate --join-threshold` / `--timeout-minutes` and `config/behavior_rules.json` on a replay database.
 
 ## Install on the Ubuntu VM
 
