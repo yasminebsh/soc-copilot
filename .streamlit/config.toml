@@ -1,10 +1,33 @@
+# SOC Copilot V6 - dark analyst console theme.
+# Fonts load from Google Fonts; on an offline SOC network the fallbacks (Segoe UI / Consolas / system) are used.
+
 [theme]
-base = "light"
-primaryColor = "#1f5fbf"
-backgroundColor = "#f6f8fb"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1c2333"
-font = "sans serif"
+base = "dark"
+primaryColor = "#3b82f6"
+backgroundColor = "#0b1017"
+secondaryBackgroundColor = "#121a24"
+textColor = "#d6dee8"
+linkColor = "#6aa5ff"
+borderColor = "#1f2b3a"
+dataframeBorderColor = "#1b2633"
+dataframeHeaderBackgroundColor = "#0f1720"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "4px"
+baseFontSize = 14
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, Segoe UI, system-ui, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, Segoe UI, system-ui, sans-serif"
+headingFontWeights = 600
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap, Consolas, monospace"
+chartCategoricalColors = ["#3e8ef7", "#e2b203", "#f76b15", "#e5484d", "#30a46c", "#8e7cf0", "#5c6878", "#2fb8c4", "#d6dee8", "#a35a2a"]
+
+[theme.sidebar]
+backgroundColor = "#0e151e"
+secondaryBackgroundColor = "#141d28"
+borderColor = "#1f2b3a"
+
+[client]
+toolbarMode = "viewer"
 
 [server]
 headless = true

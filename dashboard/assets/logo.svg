@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="40" viewBox="0 0 220 40">
+  <path d="M16 4 L28 8.5 V19 C28 27 22.8 32.8 16 35.5 C9.2 32.8 4 27 4 19 V8.5 Z" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M10.5 19.5 L14.5 23.5 L21.5 15.5" fill="none" stroke="#d6dee8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="38" y="20" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.2" fill="#d6dee8">SOC COPILOT</text>
+  <text x="38" y="34" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" letter-spacing="0.6" fill="#8592a3">Incident investigation console</text>
+</svg>
