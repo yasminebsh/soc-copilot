@@ -15,8 +15,41 @@ Rules
 from __future__ import annotations
 
 import ipaddress
+import json
+import logging
 import re
+from pathlib import Path
 from typing import Any
+
+log = logging.getLogger("soc.entities")
+DEFAULT_ASSETS = Path(__file__).resolve().parent / "config" / "assets.json"
+
+
+def load_asset_map(path: str | Path | None = DEFAULT_ASSETS) -> dict[str, str]:
+    """Load the static IP -> host-name map (config/assets.json). Returns {} if absent/invalid."""
+    if path is None:
+        return {}
+    source = Path(path)
+    if not source.is_file():
+        return {}
+    try:
+        raw = json.loads(source.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        log.warning("Could not read asset map %s: %s", source, exc)
+        return {}
+    assets = raw.get("assets", raw) if isinstance(raw, dict) else {}
+    out: dict[str, str] = {}
+    for ip, name in assets.items() if isinstance(assets, dict) else []:
+        if str(ip).startswith("_"):  # skip _comment / _how_to keys
+            continue
+        try:
+            canonical = str(ipaddress.ip_address(str(ip).strip()))
+        except ValueError:
+            log.warning("Asset map: '%s' is not a valid IP; ignored.", ip)
+            continue
+        if name and str(name).strip():
+            out[canonical] = str(name).strip()
+    return out
 
 LIST_FIELDS = ("src_ip", "dst_ip", "dst_port", "src_port", "target_user", "actor_user",
                "command", "url", "http_status", "tool")
@@ -90,9 +123,16 @@ def _user_agent(full_log: str) -> str:
     return quoted[-1] if len(quoted) >= 3 else ""
 
 
-def extract_entities(alert: dict[str, Any], agent_ips: dict[str, str] | None = None) -> dict[str, Any]:
-    """Return {"target": str|None, <list fields>: [..], "provenance": {type: [fields]}}."""
+def extract_entities(alert: dict[str, Any], agent_ips: dict[str, str] | None = None,
+                     asset_map: dict[str, str] | None = None) -> dict[str, Any]:
+    """Return {"target": str|None, <list fields>: [..], "provenance": {type: [fields]}}.
+
+    agent_ips: IP -> host learned from Wazuh alerts (empty when agents register as 'any').
+    asset_map: curated IP -> host from config/assets.json; takes precedence, so a
+    network-sensor target resolves to the same name the host's own agent uses.
+    """
     agent_ips = agent_ips or {}
+    asset_map = asset_map or {}
     data = alert.get("data") if isinstance(alert.get("data"), dict) else {}
     full_log = str(alert.get("full_log") or "")
     values: dict[str, list[str]] = {name: [] for name in LIST_FIELDS}
@@ -139,11 +179,13 @@ def extract_entities(alert: dict[str, Any], agent_ips: dict[str, str] | None = N
             add("src_ip", _valid_ip(match.group(1)), "full_log:sshd_from")
 
     # Target asset: the monitored host, unless the alert comes from a network sensor.
+    host_map = {**agent_ips, **asset_map}  # curated asset map wins over learned agent IPs
     target, target_source = None, None
     if _is_network_sensor(alert, data) and values["dst_ip"]:
         dst = values["dst_ip"][0]
-        if dst in agent_ips:
-            target, target_source = agent_ips[dst], "data.dest_ip->agent"
+        if dst in host_map:
+            source = "data.dest_ip->asset" if dst in asset_map else "data.dest_ip->agent"
+            target, target_source = host_map[dst], source
         else:
             target, target_source = f"ip:{dst}", "data.dest_ip"
     elif alert.get("agent") and alert.get("agent") != "unknown":

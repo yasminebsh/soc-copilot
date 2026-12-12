@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from behavior import BehaviorModel  # noqa: E402
-from entities import extract_entities, merge_entities  # noqa: E402
+from entities import extract_entities, load_asset_map, merge_entities  # noqa: E402
 from grouping import run_grouping  # noqa: E402
 from incident_store import Store  # noqa: E402
 from ingest import normalize_alert  # noqa: E402
@@ -286,6 +286,51 @@ class GroupingTests(unittest.TestCase):
                 (group_id,))
         with self.assertRaises(RuntimeError):
             self.store.rebuild_groups()
+
+
+VICTIM_IP = "192.168.30.51"  # a monitored host reached only by its IP in network-sensor alerts
+
+
+class AssetMapTests(unittest.TestCase):
+    def _write(self, body: str) -> Path:
+        path = Path(self.tmp.name) / "assets.json"
+        path.write_text(body, encoding="utf-8")
+        return path
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_load_valid_and_invalid_entries(self):
+        path = self._write(json.dumps({"_comment": "x", "assets": {
+            "192.168.30.51": "metasploitable3", "not-an-ip": "bad", "10.0.0.5": "  "}}))
+        self.assertEqual(load_asset_map(path), {"192.168.30.51": "metasploitable3"})
+
+    def test_missing_file_returns_empty(self):
+        self.assertEqual(load_asset_map(Path(self.tmp.name) / "none.json"), {})
+
+    def test_bundled_asset_map_has_metasploitable3(self):
+        shipped = load_asset_map()  # config/assets.json in the repo
+        self.assertEqual(shipped.get("192.168.30.51"), "metasploitable3")
+
+    def test_asset_map_resolves_sensor_target_and_takes_precedence(self):
+        alert = n(suricata(ts(29), "ET WEB_SERVER Possible XXE SYSTEM ENTITY in POST BODY", dst=VICTIM_IP))
+        bare = extract_entities(alert)
+        self.assertEqual(bare["target"], f"ip:{VICTIM_IP}")
+        resolved = extract_entities(alert, agent_ips={VICTIM_IP: "learned"},
+                                    asset_map={VICTIM_IP: "metasploitable3"})
+        self.assertEqual(resolved["target"], "metasploitable3")  # curated map wins over learned
+        self.assertEqual(resolved["provenance"]["target"], ["data.dest_ip->asset"])
+
+    def test_sensor_and_agent_alerts_share_one_target_after_mapping(self):
+        with Store(Path(self.tmp.name) / "t.db") as store:
+            store.add_alerts([n(suricata(ts(0), "ET WEB_SERVER XXE", dst=VICTIM_IP)),
+                              n(web(ts(1)))], None)  # web() alert is from agent metasploitable3
+            run_grouping(store, BehaviorModel(), asset_map={VICTIM_IP: "metasploitable3"})
+            targets = {t for g in store.list_groups() for t in (g["entities_json"].get("targets") or [])}
+            self.assertEqual(targets, {"metasploitable3"})  # no bare ip:... target remains
 
 
 class MigrationTests(unittest.TestCase):

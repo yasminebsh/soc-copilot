@@ -33,7 +33,7 @@ from collections import defaultdict
 from typing import Any
 
 from behavior import BehaviorModel
-from entities import extract_entities, merge_entities
+from entities import extract_entities, load_asset_map, merge_entities
 from ingest import parse_time
 
 log = logging.getLogger("soc.grouping")
@@ -143,10 +143,15 @@ def _fits(ts: dt.datetime | None, group: dict[str, Any], window: dt.timedelta) -
     return None
 
 
-def run_grouping(store: Any, model: BehaviorModel,
-                 window_minutes: int = DEFAULT_WINDOW_MINUTES) -> dict[str, Any]:
-    """Group every ungrouped alert in the store. Idempotent: grouped alerts are skipped."""
+def run_grouping(store: Any, model: BehaviorModel, window_minutes: int = DEFAULT_WINDOW_MINUTES,
+                 asset_map: dict[str, str] | None = None) -> dict[str, Any]:
+    """Group every ungrouped alert in the store. Idempotent: grouped alerts are skipped.
+
+    asset_map: static IP -> host map (config/assets.json); loaded by default when None.
+    """
     started = time.perf_counter()
+    if asset_map is None:
+        asset_map = load_asset_map()
     window = dt.timedelta(minutes=window_minutes)
     alerts = store.ungrouped_alerts()
     stats: dict[str, Any] = {"alerts_processed": len(alerts), "groups_created": 0, "groups_extended": 0,
@@ -159,7 +164,7 @@ def run_grouping(store: Any, model: BehaviorModel,
         agent_ips = store.agent_ip_map()
         prepared = []
         for alert in alerts:
-            entities = extract_entities(alert, agent_ips)
+            entities = extract_entities(alert, agent_ips, asset_map)
             behavior = model.classify(alert)
             signature_hash = _hash(group_signature(alert, entities))
             prepared.append((alert, entities, behavior, signature_hash))
@@ -204,7 +209,7 @@ def run_grouping(store: Any, model: BehaviorModel,
         for _, _, behavior, _ in prepared:
             by_class[behavior["class"]] += 1
         stats.update(groups_created=len(created), groups_extended=len(touched - created),
-                     alerts_by_class=dict(sorted(by_class.items())),
+                     alerts_by_class=dict(sorted(by_class.items())), asset_map_size=len(asset_map),
                      duration_ms=round((time.perf_counter() - started) * 1000), run_id=run_id)
         store.finish_run(run_id, "success", stats)
         log.info("Grouping: %d alerts -> %d new group(s), %d extended", len(alerts), len(created),

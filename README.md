@@ -24,14 +24,15 @@ Design and audit: [`docs/V6_AUDIT_AND_ARCHITECTURE.md`](docs/V6_AUDIT_AND_ARCHIT
 
 ## Files (phase 3b)
 
-- `entities.py` — source/destination IP, target asset (IDS alerts resolve `dest_ip` to the victim agent), ports, target/actor users, command, URL, HTTP status, tool fingerprint from the user-agent. Each entity records the field it came from. Missing values stay empty and never match.
+- `entities.py` — source/destination IP, target asset (IDS alerts resolve `dest_ip` to the victim host), ports, target/actor users, command, URL, HTTP status, tool fingerprint from the user-agent. Each entity records the field it came from. Missing values stay empty and never match.
+- `config/assets.json` — static IP → host-name map. Wazuh agents often register with IP `any`, so Suricata/OPNsense alerts carry only the destination IP. This map resolves that IP to the **same name the host's own agent uses**, so a network detection and the host's agent alerts share one target and correlate into one incident (otherwise the target shows as `ip:<addr>`). Set each value to the exact Wazuh agent name, then run `group --rebuild`.
 - `behavior.py` + `config/behavior_rules.json` — editable mapping rule ID → rule group → pattern → behaviour class and attack stage (0 operational … 4 post-access), with the matching rule recorded. Decides whether a group may *create* an incident on its own (`can_seed`); context-dependent classes (login success, sudo, crontab) never do.
 - `grouping.py` — V5 grouping made persistent and incremental: stable `group_id`, members kept, aggregates from all members, late alerts extend their group (status `updated`).
 - `tests/test_grouping.py`.
 
 ```bash
 python3 soc_agent_v6.py --db data/replay.db group            # after ingest / import-jsonl
-python3 soc_agent_v6.py --db data/replay.db group --rebuild  # after editing behavior_rules.json
+python3 soc_agent_v6.py --db data/replay.db group --rebuild  # after editing behavior_rules.json or assets.json
 ```
 
 ## Files (phase 3c)
@@ -75,6 +76,9 @@ AI text that claims success/compromise when no access-gained event exists, and d
 pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py -- --db data/replay.db      # from the pfa-soc-v6 directory
 ```
+
+Run it from the `pfa-soc-v6` directory so `.streamlit/config.toml` (dark analyst theme, Inter / JetBrains Mono
+fonts with Segoe UI / Consolas fallbacks for offline networks) is applied.
 
 Pages: **SOC Overview** (KPIs, incidents needing attention, noise-reduction funnel, alert activity) ·
 **Incident Center** (filterable list, click a row to investigate) · **Incident Investigation** (summary always

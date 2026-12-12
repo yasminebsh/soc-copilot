@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 from behavior import DEFAULT_CONFIG, BehaviorModel
+from entities import DEFAULT_ASSETS, load_asset_map
 from correlation import CorrelationEngine, CorrelationSettings
 from grouping import DEFAULT_WINDOW_MINUTES, run_grouping
 from incident_store import Store
@@ -84,8 +85,10 @@ def build_parser() -> argparse.ArgumentParser:
     grp.add_argument("--window-minutes", type=int, default=DEFAULT_WINDOW_MINUTES,
                      help="Quiet gap that starts a new group (V5 value: 5)")
     grp.add_argument("--config", default=str(DEFAULT_CONFIG), help="Behaviour mapping JSON")
+    grp.add_argument("--assets", default=str(DEFAULT_ASSETS),
+                     help="IP -> host-name map so network-sensor alerts resolve to a host")
     grp.add_argument("--rebuild", action="store_true",
-                     help="Drop existing groups first (after editing the behaviour mapping)")
+                     help="Drop existing groups first (after editing the behaviour or asset mapping)")
 
     cor = sub.add_parser("correlate", help="Correlate new/updated groups into incidents (deterministic)")
     cor.add_argument("--config", default=str(DEFAULT_CONFIG), help="Behaviour mapping JSON")
@@ -152,10 +155,11 @@ def cmd_group(args: argparse.Namespace, store: Store) -> int:
         print("--window-minutes must be >= 1", file=sys.stderr)
         return 2
     model = BehaviorModel(args.config)
+    asset_map = load_asset_map(args.assets)
     result = {}
     if args.rebuild:
         result["groups_removed"] = store.rebuild_groups()
-    result.update(run_grouping(store, model, args.window_minutes))
+    result.update(run_grouping(store, model, args.window_minutes, asset_map))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
