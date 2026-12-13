@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 
 from behavior import BehaviorModel  # noqa: E402
 from correlation import CorrelationEngine  # noqa: E402
+from entities import load_asset_map, load_excluded_targets  # noqa: E402
 from grouping import run_grouping  # noqa: E402
 from incident_analysis import OllamaClient, analyze_incident, current_report, select_incidents  # noqa: E402
 from incident_store import Store  # noqa: E402
@@ -317,8 +318,8 @@ def sidebar() -> None:
                      help="Group new alerts and correlate them into incidents. No LLM call; takes a few seconds."):
             with open_store() as store, st.spinner("Grouping and correlating"):
                 model = BehaviorModel()
-                grouped = run_grouping(store, model)
-                correlated = CorrelationEngine(store, model).run()
+                grouped = run_grouping(store, model, asset_map=load_asset_map())
+                correlated = CorrelationEngine(store, model, excluded_targets=load_excluded_targets()).run()
             st.toast(f"{grouped['alerts_processed']} alert(s) grouped, "
                      f"{correlated.get('incidents_created', 0)} incident(s) created, "
                      f"{correlated.get('groups_joined', 0)} group(s) joined")
@@ -855,12 +856,19 @@ def page_history() -> None:
         section("Export incident report")
         if incidents:
             ids = [i["incident_id"] for i in incidents]
-            c1, c2, c3 = st.columns([4, 2, 2])
+            c1, c2, c3, c4 = st.columns([4, 2, 2, 2])
             chosen = c1.selectbox("Incident", ids, index=len(ids) - 1, label_visibility="collapsed")
             report = current_report(store, chosen, rag())
-            c2.download_button("Text report", render_text(report), file_name=f"{chosen}.txt",
+            try:
+                from report_pdf import report_to_bytes
+                c2.download_button("PDF report", report_to_bytes(report), file_name=f"{chosen}.pdf",
+                                   mime="application/pdf", icon=":material/picture_as_pdf:",
+                                   use_container_width=True)
+            except Exception as exc:  # fpdf2 missing or render error: keep the other exports working
+                c2.button("PDF report", disabled=True, help=f"PDF unavailable: {exc}", use_container_width=True)
+            c3.download_button("Text report", render_text(report), file_name=f"{chosen}.txt",
                                icon=":material/description:", use_container_width=True)
-            c3.download_button("JSON report", json.dumps(report, ensure_ascii=False, indent=2),
+            c4.download_button("JSON report", json.dumps(report, ensure_ascii=False, indent=2),
                                file_name=f"{chosen}.json", icon=":material/data_object:", use_container_width=True)
             with st.expander("Preview"):
                 st.code(render_text(report), language=None)

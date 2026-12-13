@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from behavior import DEFAULT_CONFIG, BehaviorModel
-from entities import DEFAULT_ASSETS, load_asset_map
+from entities import DEFAULT_ASSETS, load_asset_map, load_excluded_targets
 from correlation import CorrelationEngine, CorrelationSettings
 from grouping import DEFAULT_WINDOW_MINUTES, run_grouping
 from incident_store import Store
@@ -92,6 +92,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     cor = sub.add_parser("correlate", help="Correlate new/updated groups into incidents (deterministic)")
     cor.add_argument("--config", default=str(DEFAULT_CONFIG), help="Behaviour mapping JSON")
+    cor.add_argument("--assets", default=str(DEFAULT_ASSETS),
+                     help="Asset map; its infrastructure/attackers lists are excluded as incident targets")
     cor.add_argument("--timeout-minutes", type=int, default=CorrelationSettings.incident_timeout_minutes)
     cor.add_argument("--context-minutes", type=int, default=CorrelationSettings.context_window_minutes)
     cor.add_argument("--join-threshold", type=int, default=CorrelationSettings.join_threshold)
@@ -108,7 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                      "without an analysis of its current content")
     ana.add_argument("--ollama-url", default=os.getenv("OLLAMA_URL", "http://192.168.114.1:11434/api/chat"))
     ana.add_argument("--model", default=os.getenv("MODEL", "qwen2.5:7b"))
-    ana.add_argument("--ollama-timeout", type=int, default=600)
+    ana.add_argument("--ollama-timeout", type=int, default=1200)
     ana.add_argument("--min-stage", type=int, default=2)
     ana.add_argument("--max-incidents", type=int, default=10)
     ana.add_argument("--force", action="store_true", help="Re-analyse even if a cached analysis exists")
@@ -119,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep = sub.add_parser("report", help="Analyst report for one incident (AI if current, else deterministic)")
     rep.add_argument("incident_id")
     rep.add_argument("--json", action="store_true")
+    rep.add_argument("--pdf", help="Write the report as a PDF to this path (needs fpdf2)")
     rep.add_argument("--platform", default="Linux")
     rep.add_argument("--knowledge", default=str(BASE_DIR / "mitre_techniques.jsonl"))
 
@@ -175,7 +178,8 @@ def cmd_correlate(args: argparse.Namespace, store: Store) -> int:
         result["incidents_removed"] = store.reset_incidents()
     if store.summary()["ungrouped_alerts"]:
         print("Note: some alerts are not grouped yet; run 'group' first.", file=sys.stderr)
-    result.update(CorrelationEngine(store, BehaviorModel(args.config), settings).run())
+    excluded = load_excluded_targets(args.assets)
+    result.update(CorrelationEngine(store, BehaviorModel(args.config), settings, excluded).run())
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
@@ -251,6 +255,11 @@ def cmd_report(args: argparse.Namespace, store: Store) -> int:
     from incident_analysis import current_report
     from report_builder import render_text
     report = current_report(store, args.incident_id, _rag(args.knowledge), args.platform or None)
+    if args.pdf:
+        from report_pdf import report_to_pdf
+        report_to_pdf(report, args.pdf)
+        print(f"PDF written to {args.pdf}")
+        return 0
     print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_text(report))
     return 0
 

@@ -25,6 +25,8 @@ from typing import Any
 from ingest import parse_time
 
 MAX_EVENTS_IN_PROMPT = 25
+STAGE_LABELS = {0: "Operational/context", 1: "Reconnaissance", 2: "Initial access attempt",
+                3: "Access gained", 4: "Post-access"}
 EVIDENCE_FIELDS = [
     ("data.srcip", ("srcip",)), ("data.src_ip", ("src_ip",)), ("data.dest_ip", ("dest_ip",)),
     ("data.dstuser", ("dstuser",)), ("data.srcuser", ("srcuser",)), ("data.command", ("command",)),
@@ -172,7 +174,8 @@ def prompt_view(dossier: dict[str, Any]) -> dict[str, Any]:
         view = {
             "ref": e["ref"], "time_utc": f"{e['first_seen']} -> {e['last_seen']} ({e['duration']})",
             "alerts": e["alert_count"], "rule": f"{e['rule_id']} (level {e['rule_level']}): {e['description']}",
-            "behavior": f"{e['behavior_class']} (stage {e['stage']})",
+            "behavior": e["behavior_class"],
+            "stage": f"stage {e['stage']} / {STAGE_LABELS.get(e['stage'], 'Unclassified')}",
             "source": e["src_ip"], "target": e["targets"],
         }
         for key in ("target_users", "actor_users", "tools"):

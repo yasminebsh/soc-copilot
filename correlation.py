@@ -193,10 +193,12 @@ def _reason(dimension: str, points: float, text: str, **refs: Any) -> dict[str, 
 
 # --------------------------------------------------------------------------- engine
 class CorrelationEngine:
-    def __init__(self, store: Any, model: BehaviorModel, settings: CorrelationSettings | None = None):
+    def __init__(self, store: Any, model: BehaviorModel, settings: CorrelationSettings | None = None,
+                 excluded_targets: set[str] | None = None):
         self.store = store
         self.model = model
         self.settings = settings or CorrelationSettings()
+        self.excluded_targets = excluded_targets or set()  # infrastructure / attacker: never a victim
         self.timeout = dt.timedelta(minutes=self.settings.incident_timeout_minutes)
         self.context_window = dt.timedelta(minutes=self.settings.context_window_minutes)
 
@@ -432,6 +434,16 @@ class CorrelationEngine:
                                     [_reason("lifecycle", 0, "group already belongs to this incident; "
                                                              "incident aggregates refreshed")])
             stats["members_updated"] += 1
+            return
+
+        # Infrastructure / attacker targets never host an incident (Wazuh manager, OPNsense,
+        # the attacker's own address for return/scan-back traffic).
+        if self.excluded_targets and (group.targets & self.excluded_targets):
+            self.store.set_group_status(gid, "no_incident")
+            self.store.add_decision(run_id, gid, None, None, None, "excluded_target",
+                                    [_reason("policy", 0, f"target {sorted(group.targets)} is infrastructure or "
+                                             "the attacker's own address, not a monitored victim")])
+            stats["excluded_target"] += 1
             return
 
         candidates = [inc for inc in incidents.values()

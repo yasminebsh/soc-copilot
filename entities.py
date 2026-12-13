@@ -25,6 +25,33 @@ log = logging.getLogger("soc.entities")
 DEFAULT_ASSETS = Path(__file__).resolve().parent / "config" / "assets.json"
 
 
+def load_excluded_targets(path: str | Path | None = DEFAULT_ASSETS) -> set[str]:
+    """Targets that must never host an incident: infrastructure (Wazuh manager, OPNsense) and the
+    attacker's own address (return/scan-back traffic). Returns the set of target tokens to drop,
+    matching both a resolved host name and the bare-IP form 'ip:<addr>'."""
+    if path is None:
+        return set()
+    source = Path(path)
+    if not source.is_file():
+        return set()
+    try:
+        raw = json.loads(source.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return set()
+    out: set[str] = set()
+    for key in ("infrastructure", "attackers"):
+        for value in raw.get(key, []) if isinstance(raw, dict) else []:
+            token = str(value).strip()
+            if not token or token.startswith("_"):
+                continue
+            try:
+                ip = str(ipaddress.ip_address(token))
+                out.update({ip, f"ip:{ip}"})
+            except ValueError:
+                out.add(token)  # a host name
+    return out
+
+
 def load_asset_map(path: str | Path | None = DEFAULT_ASSETS) -> dict[str, str]:
     """Load the static IP -> host-name map (config/assets.json). Returns {} if absent/invalid."""
     if path is None:

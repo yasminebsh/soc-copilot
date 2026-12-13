@@ -25,7 +25,7 @@ Design and audit: [`docs/V6_AUDIT_AND_ARCHITECTURE.md`](docs/V6_AUDIT_AND_ARCHIT
 ## Files (phase 3b)
 
 - `entities.py` — source/destination IP, target asset (IDS alerts resolve `dest_ip` to the victim host), ports, target/actor users, command, URL, HTTP status, tool fingerprint from the user-agent. Each entity records the field it came from. Missing values stay empty and never match.
-- `config/assets.json` — static IP → host-name map. Wazuh agents often register with IP `any`, so Suricata/OPNsense alerts carry only the destination IP. This map resolves that IP to the **same name the host's own agent uses**, so a network detection and the host's agent alerts share one target and correlate into one incident (otherwise the target shows as `ip:<addr>`). Set each value to the exact Wazuh agent name, then run `group --rebuild`.
+- `config/assets.json` — static IP → host-name map plus `infrastructure` / `attackers` lists. The `assets` map resolves a network-sensor destination IP to the **same name the host's own agent uses**, so a Suricata detection and the host's agent alerts share one target and correlate into one incident (otherwise the target shows as `ip:<addr>`). The `infrastructure` (Wazuh manager, OPNsense) and `attackers` lists name hosts that must **never** be an incident target, so the correlation engine raises no incident "against" the manager or against the attacker's own address (return / scan-back traffic). Edit for your lab, then `group --rebuild` and `correlate --reset`.
 - `behavior.py` + `config/behavior_rules.json` — editable mapping rule ID → rule group → pattern → behaviour class and attack stage (0 operational … 4 post-access), with the matching rule recorded. Decides whether a group may *create* an incident on its own (`can_seed`); context-dependent classes (login success, sudo, crontab) never do.
 - `grouping.py` — V5 grouping made persistent and incremental: stable `group_id`, members kept, aggregates from all members, late alerts extend their group (status `updated`).
 - `tests/test_grouping.py`.
@@ -63,7 +63,13 @@ python3 soc_agent_v6.py --db data/replay.db analyze                       # defa
 python3 soc_agent_v6.py --db data/replay.db analyze --model llama3.2:3b INC-20261107-0001 --force
 python3 soc_agent_v6.py --db data/replay.db report INC-20261107-0001      # text report
 python3 soc_agent_v6.py --db data/replay.db report INC-20261107-0001 --json
+python3 soc_agent_v6.py --db data/replay.db report INC-20261107-0001 --pdf INC-20261107-0001.pdf
 ```
+
+The AI call default timeout is 1200 s (`--ollama-timeout`), since large incidents on a CPU-only Ollama host can
+take several minutes. The dashboard "Export incident report" offers PDF / text / JSON (PDF needs `fpdf2`, in
+`requirements.txt`). The incident-level prompt pins stage names to a fixed set and asks the model to place each
+event under its own stage and to cite only the events that support each statement.
 
 Model choice (measured on the replayed V5 incidents, Ollama on the Windows host): `qwen2.5:7b` ≈ 205–215 s per
 incident, 0 validation issues, factually careful. `llama3.2:3b` ≈ 145 s but one timeout, it called an FTP *connection*

@@ -215,6 +215,28 @@ class GateTests(CorrelationTestCase):
                 self.assertGreaterEqual(row["score"], 60)
 
 
+class ExcludedTargetTests(CorrelationTestCase):
+    def _manager_scan(self, timestamp):
+        # A network-sensor alert whose destination is the Wazuh manager (infrastructure).
+        return _base(timestamp, "86601", 3, "Suricata: Alert - ET SCAN Nmap", ["ids", "suricata"],
+                     {"id": "000", "name": "wazuh-manager"},
+                     {"src_ip": KALI, "dest_ip": "192.168.20.20", "dest_port": "1514", "event_type": "alert",
+                      "alert": {"signature": "ET SCAN Nmap", "severity": "2"}}, "", "json")
+
+    def test_infrastructure_target_creates_no_incident(self):
+        self.store.add_alerts([n(self._manager_scan(ts(0)))], None)
+        run_grouping(self.store, self.model)
+        CorrelationEngine(self.store, self.model, excluded_targets={"ip:192.168.20.20"}).run()
+        self.assertEqual(self.incidents(), [])
+        self.assertEqual(self.store.list_groups()[0]["status"], "no_incident")
+
+    def test_without_exclusion_it_would_create_one(self):
+        self.store.add_alerts([n(self._manager_scan(ts(0)))], None)
+        run_grouping(self.store, self.model)
+        CorrelationEngine(self.store, self.model).run()  # no exclusion
+        self.assertEqual(len(self.incidents()), 1)  # confirms the exclusion is what suppresses it
+
+
 class LifecycleTests(CorrelationTestCase):
     def test_rerun_is_idempotent(self):
         self.run_pipeline(recon_scan(ts(0)), *failures(1))

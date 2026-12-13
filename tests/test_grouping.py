@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from behavior import BehaviorModel  # noqa: E402
-from entities import extract_entities, load_asset_map, merge_entities  # noqa: E402
+from entities import extract_entities, load_asset_map, load_excluded_targets, merge_entities  # noqa: E402
 from grouping import run_grouping  # noqa: E402
 from incident_store import Store  # noqa: E402
 from ingest import normalize_alert  # noqa: E402
@@ -314,6 +314,16 @@ class AssetMapTests(unittest.TestCase):
     def test_bundled_asset_map_has_metasploitable3(self):
         shipped = load_asset_map()  # config/assets.json in the repo
         self.assertEqual(shipped.get("192.168.30.51"), "metasploitable3")
+
+    def test_load_excluded_targets(self):
+        path = self._write(json.dumps({"assets": {}, "infrastructure": ["wazuh-manager", "192.168.20.20"],
+                                       "attackers": ["192.168.114.139"]}))
+        self.assertEqual(load_excluded_targets(path),
+                         {"wazuh-manager", "192.168.20.20", "ip:192.168.20.20",
+                          "192.168.114.139", "ip:192.168.114.139"})
+
+    def test_bundled_excluded_targets_present(self):
+        self.assertIn("ip:192.168.114.139", load_excluded_targets())  # attacker, from config/assets.json
 
     def test_asset_map_resolves_sensor_target_and_takes_precedence(self):
         alert = n(suricata(ts(29), "ET WEB_SERVER Possible XXE SYSTEM ENTITY in POST BODY", dst=VICTIM_IP))

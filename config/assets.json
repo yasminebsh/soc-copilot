@@ -1,7 +1,16 @@
 {
-  "_comment": "Static IP -> host name map for the lab. Wazuh agents register with IP 'any', so network-sensor alerts (Suricata, OPNsense) only carry the destination IP. This map lets V6 resolve that IP to the same host name the agent uses, so a Suricata detection and the host's own agent alerts share one target and correlate into one incident.",
-  "_how_to": "Set each value to the EXACT Wazuh agent name (see: sudo /var/ossec/bin/agent_control -l). Add one line per monitored host, e.g. \"192.168.20.10\": \"dvwa\". After editing, run: python3 soc_agent_v6.py group --rebuild",
+  "_comment": "Static IP -> host name map for the lab. Wazuh agents often register with IP 'any', so network-sensor alerts (Suricata, OPNsense) carry only the destination IP. This map resolves that IP to the same name the host's own agent uses, so a network detection and the host's agent alerts share one target and correlate into one incident.",
+  "_how_to": "assets: set each value to the EXACT Wazuh agent name (sudo /var/ossec/bin/agent_control -l). infrastructure/attackers: hosts that must NOT be treated as attack targets, so no incident is created 'against' them (the Wazuh manager and OPNsense are infrastructure; the attacker's own address is where return/scan-back traffic points). After editing, run: python3 soc_agent_v6.py group --rebuild && python3 soc_agent_v6.py correlate --reset",
   "assets": {
     "192.168.30.51": "metasploitable3"
-  }
+  },
+  "infrastructure": [
+    "wazuh-manager",
+    "yas-VMware-Virtual-Platform",
+    "192.168.20.20",
+    "192.168.114.138"
+  ],
+  "attackers": [
+    "192.168.114.139"
+  ]
 }
