@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5c6878"/>
+    </marker>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#1f5fbf"/>
+    </marker>
+  </defs>
+  <rect width="1300" height="900" fill="#ffffff"/>
+
+  <!-- title -->
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#16233a">SOC Copilot V6 — Architecture &amp; Data Flow</text>
+  <text x="40" y="66" font-size="13" fill="#6e7885">Wazuh alerts → deterministic correlation into incidents → constrained LLM narration → analyst</text>
+
+  <!-- legend -->
+  <g font-size="12">
+    <rect x="905" y="30" width="355" height="52" rx="6" fill="#fbfcfe" stroke="#e3e8ef"/>
+    <rect x="918" y="44" width="14" height="14" rx="3" fill="#e8f0fe" stroke="#1f5fbf"/>
+    <text x="938" y="55" fill="#16325c">Deterministic (the system decides)</text>
+    <rect x="918" y="62" width="14" height="14" rx="3" fill="#fff4e5" stroke="#dc6803"/>
+    <text x="938" y="73" fill="#7a3e00">LLM (narration only, on a leash)</text>
+  </g>
+
+  <!-- ENVIRONMENT -->
+  <g>
+    <rect x="360" y="92" width="470" height="70" rx="8" fill="#eaf6ee" stroke="#2f6f4f"/>
+    <text x="595" y="114" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4d35">Lab environment (VMware + OPNsense)</text>
+    <text x="595" y="134" text-anchor="middle" font-size="11.5" fill="#2f6f4f">Kali (attacker) → OPNsense + Suricata → metasploitable3 (Wazuh agent)</text>
+    <text x="595" y="150" text-anchor="middle" font-size="11.5" fill="#2f6f4f">→ Wazuh Manager / Indexer</text>
+  </g>
+  <path d="M595 162 L595 188" stroke="#5c6878" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+  <text x="605" y="180" font-size="11" fill="#6e7885">alerts</text>
+
+  <!-- PIPELINE STAGES (center) -->
+  <!-- helper: each stage rect x=360 w=470, center x=595 -->
+  <!-- S1 -->
+  <g>
+    <rect x="360" y="190" width="470" height="70" rx="8" fill="#e8f0fe" stroke="#1f5fbf"/>
+    <circle cx="384" cy="214" r="12" fill="#1f5fbf"/><text x="384" y="218" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">1</text>
+    <text x="406" y="214" font-size="14" font-weight="700" fill="#16325c">Ingestion  (ingest.py)</text>
+    <text x="406" y="234" font-size="11.5" fill="#28405c">Paginated pull from the Indexer · checkpoint · stable alert IDs (dedup)</text>
+    <text x="406" y="250" font-size="11.5" fill="#28405c">— running it twice stores nothing new</text>
+  </g>
+  <path d="M595 260 L595 282" stroke="#1f5fbf" stroke-width="2" fill="none" marker-end="url(#arrB)"/>
+  <!-- S2 -->
+  <g>
+    <rect x="360" y="284" width="470" height="70" rx="8" fill="#e8f0fe" stroke="#1f5fbf"/>
+    <circle cx="384" cy="308" r="12" fill="#1f5fbf"/><text x="384" y="312" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">2</text>
+    <text x="406" y="308" font-size="14" font-weight="700" fill="#16325c">Normalization + entity extraction  (entities.py)</text>
+    <text x="406" y="328" font-size="11.5" fill="#28405c">IPs, hosts, users, tools — each tagged with its source field</text>
+    <text x="406" y="344" font-size="11.5" fill="#28405c">asset map resolves a sensor IP to the host's agent name</text>
+  </g>
+  <path d="M595 354 L595 376" stroke="#1f5fbf" stroke-width="2" fill="none" marker-end="url(#arrB)"/>
+  <!-- S3 -->
+  <g>
+    <rect x="360" y="378" width="470" height="62" rx="8" fill="#e8f0fe" stroke="#1f5fbf"/>
+    <circle cx="384" cy="400" r="12" fill="#1f5fbf"/><text x="384" y="404" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">3</text>
+    <text x="406" y="400" font-size="14" font-weight="700" fill="#16325c">Grouping  (grouping.py)</text>
+    <text x="406" y="420" font-size="11.5" fill="#28405c">Combine similar alerts (same rule / source / target, ≤ 5 min) into event groups</text>
+  </g>
+  <path d="M595 440 L595 462" stroke="#1f5fbf" stroke-width="2" fill="none" marker-end="url(#arrB)"/>
+  <!-- S4 -->
+  <g>
+    <rect x="360" y="464" width="470" height="84" rx="8" fill="#dbe8fb" stroke="#1f5fbf" stroke-width="2"/>
+    <circle cx="384" cy="488" r="12" fill="#1f5fbf"/><text x="384" y="492" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">4</text>
+    <text x="406" y="488" font-size="14" font-weight="700" fill="#16325c">Correlation engine  (correlation.py)  — the core</text>
+    <text x="406" y="507" font-size="11.5" fill="#28405c">Hard gates: shared target · time window · attacker-side link · not infrastructure</text>
+    <text x="406" y="523" font-size="11.5" fill="#28405c">Score 0–100 (entity, time, attack progression, MITRE) with written reasons</text>
+    <text x="406" y="539" font-size="11.5" fill="#28405c">→ creates / updates INCIDENTS · highest stage reached → severity</text>
+  </g>
+  <path d="M595 548 L595 570" stroke="#1f5fbf" stroke-width="2" fill="none" marker-end="url(#arrB)"/>
+  <!-- S5 (AI) -->
+  <g>
+    <rect x="360" y="572" width="470" height="72" rx="8" fill="#fff4e5" stroke="#dc6803"/>
+    <circle cx="384" cy="596" r="12" fill="#dc6803"/><text x="384" y="600" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">5</text>
+    <text x="406" y="596" font-size="14" font-weight="700" fill="#7a3e00">AI analysis  (incident_analysis.py)</text>
+    <text x="406" y="616" font-size="11.5" fill="#7a3e00">One cached LLM call per incident · model cites event refs (E#)</text>
+    <text x="406" y="632" font-size="11.5" fill="#7a3e00">code resolves each E# to the real alert values (no typed evidence)</text>
+  </g>
+  <path d="M595 644 L595 666" stroke="#5c6878" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+  <!-- S6 -->
+  <g>
+    <rect x="360" y="668" width="470" height="72" rx="8" fill="#e8f0fe" stroke="#1f5fbf"/>
+    <circle cx="384" cy="692" r="12" fill="#1f5fbf"/><text x="384" y="696" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">6</text>
+    <text x="406" y="692" font-size="14" font-weight="700" fill="#16325c">Guardrails  (soc_guardrails.py)</text>
+    <text x="406" y="712" font-size="11.5" fill="#28405c">Drop claims without a valid E# · mask invented IPs · MITRE allow-list</text>
+    <text x="406" y="728" font-size="11.5" fill="#28405c">AI severity is advisory only — the deterministic severity stands</text>
+  </g>
+  <path d="M595 740 L595 762" stroke="#5c6878" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+  <!-- OUTPUT -->
+  <g>
+    <rect x="360" y="764" width="470" height="66" rx="8" fill="#ffffff" stroke="#1f2b3a"/>
+    <text x="595" y="790" text-anchor="middle" font-size="14" font-weight="700" fill="#16233a">Incident-centric dashboard  ·  reports: PDF / text / JSON</text>
+    <text x="595" y="812" text-anchor="middle" font-size="11.5" fill="#445060">every line labelled by provenance: Observed · Computed · Correlation · AI</text>
+  </g>
+  <path d="M830 797 L895 797" stroke="#5c6878" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+  <g>
+    <rect x="898" y="772" width="150" height="50" rx="8" fill="#eaf6ee" stroke="#2f6f4f"/>
+    <text x="973" y="794" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4d35">SOC analyst</text>
+    <text x="973" y="812" text-anchor="middle" font-size="11" fill="#2f6f4f">triage &amp; decision</text>
+  </g>
+
+  <!-- LEFT RAIL: config -->
+  <g>
+    <rect x="40" y="284" width="296" height="156" rx="8" fill="#f3eefc" stroke="#6d3fc0"/>
+    <text x="56" y="306" font-size="13" font-weight="700" fill="#4a2a86">Configuration (editable)</text>
+    <text x="56" y="328" font-size="11.5" fill="#5a3a9a">behavior_rules.json</text>
+    <text x="56" y="344" font-size="11" fill="#6d3fc0">classes · attack stages · progressions</text>
+    <text x="56" y="366" font-size="11.5" fill="#5a3a9a">assets.json</text>
+    <text x="56" y="382" font-size="11" fill="#6d3fc0">IP → host map</text>
+    <text x="56" y="398" font-size="11" fill="#6d3fc0">infrastructure / attackers (excluded)</text>
+    <text x="56" y="422" font-size="11" fill="#6d3fc0">mitre_techniques.jsonl (706 techniques)</text>
+  </g>
+  <path d="M336 330 L360 319" stroke="#6d3fc0" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+  <path d="M336 400 L360 409" stroke="#6d3fc0" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+  <path d="M336 470 L360 500" stroke="#6d3fc0" stroke-width="1.6" fill="none" marker-end="url(#arr)"/>
+
+  <!-- LEFT RAIL: Ollama -->
+  <g>
+    <rect x="40" y="576" width="296" height="64" rx="8" fill="#fff4e5" stroke="#dc6803"/>
+    <text x="56" y="600" font-size="13" font-weight="700" fill="#7a3e00">Ollama (local LLM)</text>
+    <text x="56" y="620" font-size="11.5" fill="#9a5a1a">qwen2.5:7b on the Windows host</text>
+    <text x="56" y="634" font-size="11" fill="#b57a3a">no cloud, runs on the lab hardware</text>
+  </g>
+  <path d="M336 606 L360 606" stroke="#dc6803" stroke-width="2" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+  <!-- RIGHT RAIL: SQLite DB -->
+  <g>
+    <rect x="896" y="190" width="364" height="458" rx="10" fill="#eef2f7" stroke="#5c6878" stroke-width="1.6"/>
+    <text x="1078" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#2b3847">Persistent store — SQLite</text>
+    <text x="1078" y="234" text-anchor="middle" font-size="11" fill="#6e7885">data/soc_v6.db  ·  one file, no server</text>
+    <g font-size="11.5" fill="#3b4859">
+      <text x="918" y="272">• alerts  (stable id, dedup)</text>
+      <text x="918" y="300">• event_groups</text>
+      <text x="918" y="328">• incidents  (stage, severity, status)</text>
+      <text x="918" y="356">• incident_groups  (membership)</text>
+      <text x="918" y="384">• correlation_decisions  (every reason,</text>
+      <text x="930" y="400">including rejected merges)</text>
+      <text x="918" y="428">• analyses  (LLM output + validation,</text>
+      <text x="930" y="444">cached by content hash)</text>
+      <text x="918" y="472">• analyst_actions  (audit trail)</text>
+      <text x="918" y="500">• pipeline_runs  (timing, status)</text>
+    </g>
+    <text x="1078" y="560" text-anchor="middle" font-size="11" fill="#6e7885">every stage reads / writes here</text>
+    <text x="1078" y="580" text-anchor="middle" font-size="11" fill="#6e7885">idempotent — safe to re-run</text>
+    <text x="1078" y="612" text-anchor="middle" font-size="11.5" font-style="italic" fill="#45506a">the dashboard reads the same store</text>
+  </g>
+  <!-- arrows stages -> DB -->
+  <path d="M830 225 L894 240" stroke="#8592a3" stroke-width="1.4" fill="none" marker-end="url(#arr)"/>
+  <path d="M830 409 L894 360" stroke="#8592a3" stroke-width="1.4" fill="none" marker-end="url(#arr)"/>
+  <path d="M830 506 L894 420" stroke="#8592a3" stroke-width="1.4" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <path d="M830 608 L894 440" stroke="#8592a3" stroke-width="1.4" fill="none" marker-start="url(#arr)" marker-end="url(#arr)"/>
+
+  <!-- thesis caption -->
+  <rect x="40" y="840" width="1220" height="40" rx="8" fill="#f6f8fb" stroke="#e3e8ef"/>
+  <text x="650" y="865" text-anchor="middle" font-size="13" fill="#16233a">
+    <tspan font-weight="700">Design thesis: </tspan>the deterministic layer decides facts, correlation, stages, severity and evidence — the LLM only narrates, must cite the evidence, and decides nothing that matters.
+  </text>
+</svg>
