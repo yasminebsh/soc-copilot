@@ -114,7 +114,7 @@ class ScenarioTests(CorrelationTestCase):
         self.assertEqual(inc["entities_json"]["compromised_users"], ["msfadmin"])
         self.assertEqual(inc["entities_json"]["attempted_users"], ["msfadmin"])
         self.assertEqual(inc["entities_json"]["alert_count"], 1 + 12 + 6 + 1 + 1)  # context not counted
-        self.assertIn("Post access", inc["title"])
+        self.assertIn("Privilege escalation", inc["title"])  # title uses MITRE tactics
         self.assertEqual([s["stage"] for s in inc["stages_json"]], [1, 2, 3, 4])
 
     def test_ssh_brute_force_alone(self):

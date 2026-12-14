@@ -340,9 +340,16 @@ class CorrelationEngine:
                 target_weight[target] += g.alert_count
         primary_target = target_weight.most_common(1)[0][0] if target_weight else None
         src = sorted(inc.src)
-        names = [self.model.stage_names.get(s["stage"], "unknown").replace("_", " ") for s in stage_list
-                 if s["stage"] > 0]
-        title = " -> ".join(n.capitalize() for n in names) or "Suspicious activity"
+        # Title from the distinct MITRE tactics observed, in stage order (more precise than
+        # stage names: a lone account-creation reads "Persistence", not "Initial access attempt").
+        tactic_labels, seen = [], set()
+        for g in sorted(core, key=lambda x: (x.stage if x.stage is not None else 0)):
+            cls = self.model.classes.get(g.cls)
+            label = (cls.tactic if cls and cls.tactic else g.cls).replace("_", " ")
+            if (g.stage or 0) > 0 and label not in seen:
+                seen.add(label)
+                tactic_labels.append(label)
+        title = " -> ".join(t.capitalize() for t in tactic_labels) or "Suspicious activity"
         title += f" against {primary_target or 'unknown target'}"
         if src:
             title += f" from {', '.join(src[:2])}{' (+more)' if len(src) > 2 else ''}"
