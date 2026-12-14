@@ -26,8 +26,8 @@ from test_correlation import (browser_404, cron_session, dpkg, failures, probes,
 from test_grouping import KALI, n, ts  # noqa: E402
 
 
-def grp(gid, src, target, first, last):
-    return {"group_id": gid, "first_seen": first, "last_seen": last,
+def grp(gid, src, target, first, last, stage=2):
+    return {"group_id": gid, "first_seen": first, "last_seen": last, "stage": stage,
             "entities_json": {"src_ip": [src], "targets": [target]}}
 
 
@@ -59,7 +59,7 @@ class GroundTruthTests(unittest.TestCase):
 
     def test_shipped_template_is_valid(self):
         scenarios = ev.load_ground_truth(ROOT / "eval" / "ground_truth.jsonl")
-        self.assertTrue(any(s["scenario_id"] == "S4_multistage" for s in scenarios))
+        self.assertTrue(any("multistage" in s["scenario_id"] for s in scenarios))
 
 
 class MatchTests(unittest.TestCase):

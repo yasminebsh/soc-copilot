@@ -149,16 +149,34 @@ def evaluate_correlation(groups: list[dict[str, Any]], memberships: dict[str, tu
     # "correlated"); a benign group only counts as a false positive if it is a member.
     inc_of = {gid: inc for gid, (inc, _role) in memberships.items()}
     member_inc_of = {gid: inc for gid, (inc, role) in memberships.items() if role == "member"}
+    stage_of = {g["group_id"]: (g.get("stage") or 0) for g in groups}
     assignment = {g["group_id"]: match_group(g, scenarios) for g in groups}
     matched = {gid: sid for gid, sid in assignment.items() if sid}
     attack_sids = {s["scenario_id"] for s in scenarios if s.get("expect_incident")}
 
+    # Pairwise clustering quality. For an attack scenario, operational events (stage 0) that merely
+    # happened during the window are not part of the attack, so they are excluded from its cluster;
+    # otherwise they would count as "missed correlations". Benign scenarios keep every group (each
+    # must stay on its own).
     gt_labels, sys_labels = {}, {}
     for gid, sid in matched.items():
-        # Attack scenario -> shared label; benign -> unique (must stay on its own).
-        gt_labels[gid] = sid if sid in attack_sids else f"benign:{gid}"
+        if sid in attack_sids:
+            if stage_of.get(gid, 0) < 1:
+                continue
+            gt_labels[gid] = sid
+        else:
+            gt_labels[gid] = f"benign:{gid}"
         sys_labels[gid] = inc_of.get(gid) or f"none:{gid}"
     metrics = pairwise_metrics(gt_labels, sys_labels)
+
+    # Detection recall: did each attack scenario produce at least one incident (was it detected at all)?
+    attack_scenarios = [s for s in scenarios if s.get("expect_incident")]
+    detected = 0
+    for s in attack_scenarios:
+        attack_groups = [g for g, v in matched.items() if v == s["scenario_id"] and stage_of.get(g, 0) >= 1]
+        if any(inc_of.get(g) for g in attack_groups):
+            detected += 1
+    detection_recall = round(detected / len(attack_scenarios), 4) if attack_scenarios else 1.0
 
     # False merges: distinct attack scenarios sharing one incident.
     incident_scenarios: dict[str, set[str]] = {}
@@ -196,6 +214,8 @@ def evaluate_correlation(groups: list[dict[str, Any]], memberships: dict[str, tu
         "groups_total": len(groups),
         "groups_matched_to_scenario": len(matched),
         "groups_unmatched": len(groups) - len(matched),
+        "detection_recall": detection_recall,
+        "attack_scenarios_detected": f"{detected}/{len(attack_scenarios)}",
         "pairwise": metrics,
         "false_merges": false_merges,
         "benign_false_positives": benign_false_positives,
@@ -271,7 +291,11 @@ def render(result: dict[str, Any]) -> str:
         f"Scenarios: {result['scenarios']}   Event groups: {c['groups_total']} "
         f"(matched {c['groups_matched_to_scenario']}, unmatched {c['groups_unmatched']})",
         "",
-        "CORRELATION QUALITY (pairwise over matched groups)",
+        "DETECTION",
+        f"  Attack campaigns detected: {c['attack_scenarios_detected']}  "
+        f"(detection recall {c['detection_recall']:.3f})  {_bar(c['detection_recall'])}",
+        "",
+        "CORRELATION QUALITY (pairwise over attack groups; operational events excluded)",
         f"  Precision  {p['precision']:.3f}  {_bar(p['precision'])}",
         f"  Recall     {p['recall']:.3f}  {_bar(p['recall'])}",
         f"  F1         {p['f1']:.3f}",
