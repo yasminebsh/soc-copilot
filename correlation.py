@@ -63,6 +63,7 @@ class CorrelationSettings:
     context_window_minutes: int = 15
     join_threshold: int = 60
     link_threshold: int = 40
+    aggregate_repeats: bool = True  # merge repeated local technique on one host into one incident
 
 
 # --------------------------------------------------------------------------- views
@@ -469,7 +470,19 @@ class CorrelationEngine:
             membership[gid] = (target_incident.incident_id, "member")
             self.store.set_group_status(gid, "correlated")
             stats["groups_joined"] += 1
-        elif group.can_seed:
+        else:
+            aggregate = self._find_aggregation_incident(group, incidents)
+            if aggregate is not None:
+                inc, reasons = aggregate
+                inc.members.append(Member(group, "member", None, reasons))
+                inc.touched = True
+                membership[gid] = (inc.incident_id, "member")
+                self.store.set_group_status(gid, "correlated")
+                self.store.add_incident_group(inc.incident_id, gid, "member", None, reasons)
+                self.store.add_decision(run_id, gid, inc.incident_id, None, None, "aggregated", reasons)
+                stats["aggregated"] += 1
+                return  # repeated technique merged; no new incident, no evaluation rows
+        if target_incident is None and group.can_seed:
             target_incident = self._create(group, incidents)
             membership[gid] = (target_incident.incident_id, "member")
             self.store.set_group_status(gid, "correlated")
@@ -542,6 +555,33 @@ class CorrelationEngine:
         state.record = record
         incidents[incident_id] = state
         return state
+
+    def _find_aggregation_incident(self, group: GroupView, incidents: dict[str, IncidentState]
+                                   ) -> tuple[IncidentState, list[dict[str, Any]]] | None:
+        """Repeated standalone technique on one host -> merge into the existing open incident of the
+        same behaviour class on that target, instead of creating a duplicate. Restricted to local
+        events (no source IP), so network attacks still correlate by source as usual."""
+        if not self.settings.aggregate_repeats or group.src or group.stage in (0, None) or group.requires_context:
+            return None
+        best: tuple[IncidentState, list[dict[str, Any]], float] | None = None
+        for inc in incidents.values():
+            if inc.status not in ACTIVE_STATUSES:
+                continue
+            shared = group.targets & inc.targets
+            if not shared:
+                continue
+            if not any(m.role == "member" and m.group.cls == group.cls and not m.group.src
+                       for m in inc.members):
+                continue
+            gap = _gap_seconds(group, inc)
+            if gap is None or gap > self.timeout.total_seconds():
+                continue
+            if best is None or gap < best[2]:
+                reasons = [_reason("aggregation", 0, f"repeated {group.cls} on {', '.join(sorted(shared))} "
+                                   f"{_fmt_gap(gap)} from the same technique already in this incident; merged "
+                                   "to avoid duplicate incidents for one repeated action")]
+                best = (inc, reasons, gap)
+        return (best[0], best[1]) if best else None
 
     def _context_incident(self, group: GroupView, incidents: dict[str, IncidentState]
                           ) -> tuple[IncidentState, float] | None:

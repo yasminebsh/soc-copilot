@@ -237,6 +237,29 @@ class ExcludedTargetTests(CorrelationTestCase):
         self.assertEqual(len(self.incidents()), 1)  # confirms the exclusion is what suppresses it
 
 
+class AggregationTests(CorrelationTestCase):
+    @staticmethod
+    def new_user(timestamp, name, agent=UBUNTU):
+        return _base(timestamp, "5902", 8, "New user added to the system.", ["adduser", "account_changed"],
+                     agent, {"dstuser": name}, f"new user: name={name} UID=1001", "syslog")
+
+    def test_repeated_account_creation_merges_into_one_incident(self):
+        self.run_pipeline(self.new_user(ts(0), "u1"), self.new_user(ts(1), "u2"), self.new_user(ts(2), "u3"))
+        self.assertEqual(len(self.incidents()), 1)
+        inc = self.incidents()[0]
+        self.assertEqual(len(self.members(inc["incident_id"])), 3)  # all three merged in
+        self.assertEqual(inc["severity"], "Medium")
+
+    def test_different_hosts_are_not_merged(self):
+        self.run_pipeline(self.new_user(ts(0), "u1", UBUNTU), self.new_user(ts(1), "u2", MSF3))
+        self.assertEqual(len(self.incidents()), 2)
+
+    def test_aggregation_can_be_disabled(self):
+        self.run_pipeline(self.new_user(ts(0), "u1"), self.new_user(ts(1), "u2"),
+                          settings=CorrelationSettings(aggregate_repeats=False))
+        self.assertEqual(len(self.incidents()), 2)
+
+
 class LifecycleTests(CorrelationTestCase):
     def test_rerun_is_idempotent(self):
         self.run_pipeline(recon_scan(ts(0)), *failures(1))
