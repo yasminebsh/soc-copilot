@@ -73,6 +73,7 @@
     "2832": "persistence_change", "2833": "persistence_change",
     "5901": "account_creation", "5902": "account_creation", "5903": "account_creation", "5904": "account_creation",
     "5555": "credential_access_action", "5556": "credential_access_action",
+    "100300": "credential_access_action", "100301": "defense_evasion", "100302": "defense_evasion",
     "2902": "package_change", "2903": "package_change", "2904": "package_change",
     "533": "port_inventory",
     "40704": "service_failure",
