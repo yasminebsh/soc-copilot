@@ -23,6 +23,9 @@
     "privilege_use":       {"stage": 4, "tactic": "privilege_escalation", "seeds_incident": false, "requires_context": true, "_note": "sudo by an admin is normal; after an intrusion it is not"},
     "persistence_change":  {"stage": 4, "tactic": "persistence",          "seeds_incident": false, "requires_context": true},
     "execution":           {"stage": 4, "tactic": "execution",            "seeds_incident": true},
+    "account_creation":    {"stage": 2, "tactic": "persistence",          "seeds_incident": true,  "_note": "T1136 new user/group. NOTE: also fires when a package install creates a service user, so analyst review is expected."},
+    "credential_access_action": {"stage": 2, "tactic": "credential_access", "seeds_incident": true, "_note": "T1098/T1003 password change, reading /etc/shadow or /etc/passwd"},
+    "defense_evasion":     {"stage": 2, "tactic": "defense_evasion",      "seeds_incident": true,  "_note": "T1070/T1562 clearing logs/history, disabling protections"},
     "session_closed":      {"stage": 0, "tactic": null, "seeds_incident": false},
     "package_change":      {"stage": 0, "tactic": null, "seeds_incident": false},
     "port_inventory":      {"stage": 0, "tactic": null, "seeds_incident": false},
@@ -44,11 +47,14 @@
     "brute_force":        ["auth_success", "session_opened"],
     "web_attack":         ["web_attack_success", "exploit_attempt", "execution", "session_opened", "auth_success"],
     "exploit_attempt":    ["web_attack_success", "execution", "session_opened", "auth_success"],
-    "auth_success":       ["session_opened", "privilege_use", "persistence_change", "execution"],
-    "session_opened":     ["privilege_use", "persistence_change", "execution"],
-    "web_attack_success": ["execution", "privilege_use", "persistence_change", "session_opened"],
-    "privilege_use":      ["persistence_change", "execution"],
-    "execution":          ["privilege_use", "persistence_change"]
+    "auth_success":       ["session_opened", "privilege_use", "persistence_change", "execution", "account_creation", "credential_access_action", "defense_evasion"],
+    "session_opened":     ["privilege_use", "persistence_change", "execution", "account_creation", "credential_access_action", "defense_evasion"],
+    "web_attack_success": ["execution", "privilege_use", "persistence_change", "session_opened", "account_creation"],
+    "privilege_use":      ["persistence_change", "execution", "account_creation", "credential_access_action", "defense_evasion"],
+    "execution":          ["privilege_use", "persistence_change", "account_creation", "defense_evasion"],
+    "account_creation":   ["persistence_change", "privilege_use", "defense_evasion"],
+    "credential_access_action": ["privilege_use", "account_creation", "session_opened"],
+    "defense_evasion":    ["execution", "persistence_change", "account_creation"]
   },
   "rule_ids": {
     "5706": "network_scan",
@@ -65,6 +71,8 @@
     "31152": "web_attack", "31153": "web_attack", "31154": "web_attack",
     "31106": "web_attack_success",
     "2832": "persistence_change", "2833": "persistence_change",
+    "5901": "account_creation", "5902": "account_creation", "5903": "account_creation", "5904": "account_creation",
+    "5555": "credential_access_action", "5556": "credential_access_action",
     "2902": "package_change", "2903": "package_change", "2904": "package_change",
     "533": "port_inventory",
     "40704": "service_failure",
@@ -76,6 +84,8 @@
     ["syscheck", "file_change"],
     ["rootcheck", "host_anomaly"],
     ["dpkg", "package_change"],
+    ["adduser", "account_creation"],
+    ["account_changed", "account_creation"],
     ["sql_injection", "web_attack"],
     ["web_scan", "web_enum"],
     ["exploit_attempt", "exploit_attempt"],
@@ -95,6 +105,9 @@
     ["(?i)brute.?force|multiple (failed|authentication)", "brute_force"],
     ["(?i)failed password|authentication fail|login fail|non-existent user|invalid user", "auth_failure"],
     ["(?i)reverse shell|backdoor|trojan|malware|meterpreter", "execution"],
+    ["(?i)new user added|new group added|account created|user account (added|created)", "account_creation"],
+    ["(?i)changed password|password (changed|modified)|/etc/shadow|/etc/passwd|credential", "credential_access_action"],
+    ["(?i)audit(d)? (disabled|stopped)|history (cleared|-c)|log(s)? (cleared|deleted|tampered)|firewall disabled|selinux disabled|apparmor (disabled|stopped)", "defense_evasion"],
     ["(?i)^suricata", "ids_alert"]
   ]
 }
