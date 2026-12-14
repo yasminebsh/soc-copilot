@@ -1,15 +1,10 @@
-# SOC Copilot V6 - ground-truth scenarios for Phase 6 evaluation.
-# One JSON object per line. Lines starting with # are ignored.
-# Fill in start/end (UTC) for each run: on the attacker, `date -u` just before and just after the scenario.
-# The placeholder dates below (2026-01-01...) match nothing until you replace them.
-# Fields: scenario_id, description, attacker_ip, targets[], start, end (UTC, e.g. 2026-12-14T10:00:00Z),
-#         expect_incident (true/false), expected_incidents (default 1), expected_min_stage (optional).
-# Set attacker_ip to Kali's address and targets to the EXACT Wazuh agent names (see config/assets.json).
-# Run: python3 eval/evaluate.py --db data/soc_v6.db --ground-truth eval/ground_truth.jsonl
-{"scenario_id": "S1_ssh_bruteforce", "description": "SSH brute force against metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-01-01T00:00:00Z", "end": "2026-01-01T00:15:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 2}
-{"scenario_id": "S2_web_recon_gobuster", "description": "Web directory enumeration (Gobuster) against metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-01-01T01:00:00Z", "end": "2026-01-01T01:15:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 1}
-{"scenario_id": "S3_sqli_dvwa", "description": "SQL injection against DVWA (manual + sqlmap)", "attacker_ip": "192.168.114.139", "targets": ["REPLACE_WITH_DVWA_AGENT_NAME"], "start": "2026-01-01T02:00:00Z", "end": "2026-01-01T02:20:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 2}
-{"scenario_id": "S4_multistage", "description": "Multi-stage: Nmap recon, SSH/FTP brute force, login, sudo/command execution on metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-01-01T03:00:00Z", "end": "2026-01-01T03:30:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 4}
-{"scenario_id": "S5a_sameip_target1", "description": "Attack 1 from Kali against metasploitable3 (must NOT merge with S5b)", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-01-01T04:00:00Z", "end": "2026-01-01T04:10:00Z", "expect_incident": true, "expected_incidents": 1}
-{"scenario_id": "S5b_sameip_target2", "description": "Attack 2 from the SAME Kali IP against a different host (must NOT merge with S5a)", "attacker_ip": "192.168.114.139", "targets": ["REPLACE_WITH_SECOND_TARGET_AGENT_NAME"], "start": "2026-01-01T04:12:00Z", "end": "2026-01-01T04:22:00Z", "expect_incident": true, "expected_incidents": 1}
-{"scenario_id": "S6_benign", "description": "Benign activity on metasploitable3 (package updates, admin sudo, normal logins) - must create NO incident", "targets": ["metasploitable3"], "start": "2026-01-01T05:00:00Z", "end": "2026-01-01T05:30:00Z", "expect_incident": false, "expected_incidents": 0}
+# SOC Copilot V6 - ground truth for the lab attack campaigns (UTC).
+# Built from the attacks run on 2026-12-13/14. VERIFY each start/end against your own
+# attack log and adjust if a window is off; add a benign window once you have one.
+# Lines starting with # are ignored. Run:
+#   python3 eval/evaluate.py --db data/soc_v6.db --ground-truth eval/ground_truth.jsonl --json eval/results.json
+{"scenario_id": "S1_recon_msf3", "description": "Nmap/Suricata reconnaissance and FTP probing on metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-12-13T08:55:00Z", "end": "2026-12-13T09:25:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 2}
+{"scenario_id": "S2_multistage_msf3_morning", "description": "Full chain: scan -> brute force -> SSH login -> sudo/execution on metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-12-13T11:00:00Z", "end": "2026-12-13T11:25:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 4}
+{"scenario_id": "S3_bruteforce_msf3", "description": "SSH/web brute-force bursts on metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-12-13T16:25:00Z", "end": "2026-12-13T16:55:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 2}
+{"scenario_id": "S4_multistage_msf3_afternoon", "description": "Second full chain on metasploitable3", "attacker_ip": "192.168.114.139", "targets": ["metasploitable3"], "start": "2026-12-13T17:30:00Z", "end": "2026-12-13T18:00:00Z", "expect_incident": true, "expected_incidents": 1, "expected_min_stage": 4}
+{"scenario_id": "S5_host_techniques_ubuntu", "description": "Atomic Red Team host techniques on ubuntu-agent (account creation, defense evasion)", "targets": ["ubuntu-agent"], "start": "2026-12-14T17:45:00Z", "end": "2026-12-14T18:45:00Z", "expect_incident": true, "expected_incidents": 2}
