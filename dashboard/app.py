@@ -914,36 +914,61 @@ PAGES = {
     "history": st.Page(page_history, title="History and reports", icon=":material/history:", url_path="history"),
 }
 
-def _configured_password() -> str | None:
-    """Dashboard password from env var or .streamlit/secrets.toml (neither is committed)."""
-    env = os.environ.get("SOC_DASHBOARD_PASSWORD")
-    if env:
-        return env
-    try:
-        return str(st.secrets["dashboard_password"])
+def _configured_users() -> dict[str, str]:
+    """username -> password, from .streamlit/secrets.toml or env vars (neither is committed)."""
+    users: dict[str, str] = {}
+    try:  # [dashboard_users] table in secrets.toml -> one entry per user
+        users.update({str(k): str(v) for k, v in dict(st.secrets["dashboard_users"]).items()})
     except Exception:
-        return None
+        pass
+    env_user, env_pw = os.environ.get("SOC_DASHBOARD_USER"), os.environ.get("SOC_DASHBOARD_PASSWORD")
+    if env_user and env_pw:
+        users[env_user] = env_pw
+    elif env_pw:  # back-compat: password-only env defaults to the 'admin' username
+        users.setdefault("admin", env_pw)
+    if not users:  # back-compat: single dashboard_password in secrets.toml
+        try:
+            users[str(st.secrets.get("dashboard_username", "admin"))] = str(st.secrets["dashboard_password"])
+        except Exception:
+            pass
+    return users
 
 
 def require_login() -> None:
-    """Gate the console behind a password (it listens on all interfaces for host access)."""
-    expected = _configured_password()
-    if not expected:
-        st.error("Dashboard password is not configured. Set the SOC_DASHBOARD_PASSWORD "
-                 "environment variable, or add `dashboard_password = \"...\"` to "
+    """Gate the console behind username + password (it listens on all interfaces for host access)."""
+    users = _configured_users()
+    if not users:
+        st.error("No dashboard credentials are configured. Set SOC_DASHBOARD_USER and "
+                 "SOC_DASHBOARD_PASSWORD, or add a [dashboard_users] table to "
                  ".streamlit/secrets.toml, then reload.")
         st.stop()
     if st.session_state.get("auth_ok"):
         return
-    st.markdown("## SOC Copilot")
-    st.caption("Authentication required")
-    pw = st.text_input("Password", type="password", key="auth_pw",
-                       label_visibility="collapsed", placeholder="Password")
-    if st.button("Sign in", type="primary"):
-        if hmac.compare_digest(pw, expected):
+    st.markdown(f"""<style>
+      .block-container {{max-width:440px !important; padding-top:11vh !important;}}
+      section[data-testid="stSidebar"] {{display:none;}}
+      .login-logo {{font-family:{FONT}; font-size:2rem; font-weight:700; letter-spacing:-0.02em;
+        background:linear-gradient(90deg,#e6ecf3,#6aa5ff); -webkit-background-clip:text;
+        -webkit-text-fill-color:transparent;}}
+      .login-sub {{color:var(--muted); font-size:.9rem; margin:2px 0 20px;}}
+      [data-testid="stForm"] {{border:1px solid var(--border); background:var(--panel);
+        border-radius:12px; padding:22px 22px 12px;}}
+      [data-testid="stForm"] label p {{color:var(--muted); font-size:.8rem; font-weight:500;}}
+    </style>""", unsafe_allow_html=True)
+    st.markdown("<div class='login-logo'>SOC Copilot</div>"
+                "<div class='login-sub'>Analyst console &mdash; sign in to continue</div>",
+                unsafe_allow_html=True)
+    with st.form("login_form", clear_on_submit=False):
+        user = st.text_input("Username", key="auth_user", placeholder="Username")
+        pw = st.text_input("Password", type="password", key="auth_pw", placeholder="Password")
+        submit = st.form_submit_button("Sign in", type="primary", use_container_width=True)
+    if submit:
+        expected = users.get(user, "")
+        if expected and hmac.compare_digest(pw, expected):
             st.session_state["auth_ok"] = True
+            st.session_state["auth_user_name"] = user
             st.rerun()
-        st.error("Incorrect password.")
+        st.error("Invalid username or password.")
     st.stop()
 
 
