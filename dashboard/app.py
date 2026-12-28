@@ -945,19 +945,29 @@ def require_login() -> None:
     if st.session_state.get("auth_ok"):
         return
     st.markdown(f"""<style>
-      .block-container {{max-width:440px !important; padding-top:11vh !important;}}
+      .block-container {{max-width:440px !important; padding-top:9vh !important;}}
       section[data-testid="stSidebar"] {{display:none;}}
-      .login-logo {{font-family:{FONT}; font-size:2rem; font-weight:700; letter-spacing:-0.02em;
-        background:linear-gradient(90deg,#e6ecf3,#6aa5ff); -webkit-background-clip:text;
-        -webkit-text-fill-color:transparent;}}
-      .login-sub {{color:var(--muted); font-size:.9rem; margin:2px 0 20px;}}
+      .login-head {{text-align:center; margin-bottom:22px;}}
+      .login-head svg {{filter:drop-shadow(0 4px 16px rgba(59,130,246,.35));}}
+      .login-logo {{font-family:{FONT}; font-size:1.9rem; font-weight:700; letter-spacing:-0.02em;
+        margin-top:12px; background:linear-gradient(90deg,#e6ecf3,#6aa5ff);
+        -webkit-background-clip:text; -webkit-text-fill-color:transparent;}}
+      .login-sub {{color:var(--muted); font-size:.9rem; margin-top:4px;}}
       [data-testid="stForm"] {{border:1px solid var(--border); background:var(--panel);
         border-radius:12px; padding:22px 22px 12px;}}
       [data-testid="stForm"] label p {{color:var(--muted); font-size:.8rem; font-weight:500;}}
     </style>""", unsafe_allow_html=True)
-    st.markdown("<div class='login-logo'>SOC Copilot</div>"
-                "<div class='login-sub'>Analyst console &mdash; sign in to continue</div>",
-                unsafe_allow_html=True)
+    st.markdown(
+        "<div class='login-head'>"
+        "<svg xmlns='http://www.w3.org/2000/svg' width='56' height='70' viewBox='0 0 32 40'>"
+        "<path d='M16 4 L28 8.5 V19 C28 27 22.8 32.8 16 35.5 C9.2 32.8 4 27 4 19 V8.5 Z' "
+        "fill='none' stroke='#3b82f6' stroke-width='2.2' stroke-linejoin='round'/>"
+        "<path d='M10.5 19.5 L14.5 23.5 L21.5 15.5' fill='none' stroke='#d6dee8' "
+        "stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+        "<div class='login-logo'>SOC Copilot</div>"
+        "<div class='login-sub'>Incident investigation console</div>"
+        "</div>",
+        unsafe_allow_html=True)
     with st.form("login_form", clear_on_submit=False):
         user = st.text_input("Username", key="auth_user", placeholder="Username")
         pw = st.text_input("Password", type="password", key="auth_pw", placeholder="Password")
