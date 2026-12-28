@@ -59,7 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     ing = sub.add_parser("ingest", help="Fetch alerts from the Wazuh Indexer")
     ing.add_argument("--indexer-url", default=os.getenv("WAZUH_INDEXER_URL", "https://127.0.0.1:9200"))
     ing.add_argument("--index-pattern", default=os.getenv("WAZUH_INDEX_PATTERN", "wazuh-alerts-*"))
-    ing.add_argument("--indexer-user", default=os.getenv("WAZUH_INDEXER_USER", "admin"))
+    # Least-privilege by default: a read-only account scoped to wazuh-alerts-*, not admin.
+    ing.add_argument("--indexer-user", default=os.getenv("WAZUH_INDEXER_USER", "soc_readonly"))
     ing.add_argument("--verify-tls", action="store_true", default=_env_bool("WAZUH_VERIFY_TLS"))
     ing.add_argument("--hours", type=int, default=24,
                      help="Lookback used when there is no checkpoint (or with --ignore-checkpoint)")
