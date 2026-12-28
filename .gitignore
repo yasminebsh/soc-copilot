@@ -16,6 +16,9 @@ venv/
 .vscode/
 .idea/
 
+# Dashboard secret (password) - never committed
+.streamlit/secrets.toml
+
 # MITRE STIX source bundle (large; regenerate with mitre_ingest.py --download)
 enterprise-attack.json
 

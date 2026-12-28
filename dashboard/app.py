@@ -7,6 +7,7 @@ Run from the pfa-soc-v6 directory (so .streamlit/config.toml is applied):
 from __future__ import annotations
 
 import datetime as dt
+import hmac
 import html
 import json
 import os
@@ -912,6 +913,41 @@ PAGES = {
                           url_path="validation"),
     "history": st.Page(page_history, title="History and reports", icon=":material/history:", url_path="history"),
 }
+
+def _configured_password() -> str | None:
+    """Dashboard password from env var or .streamlit/secrets.toml (neither is committed)."""
+    env = os.environ.get("SOC_DASHBOARD_PASSWORD")
+    if env:
+        return env
+    try:
+        return str(st.secrets["dashboard_password"])
+    except Exception:
+        return None
+
+
+def require_login() -> None:
+    """Gate the console behind a password (it listens on all interfaces for host access)."""
+    expected = _configured_password()
+    if not expected:
+        st.error("Dashboard password is not configured. Set the SOC_DASHBOARD_PASSWORD "
+                 "environment variable, or add `dashboard_password = \"...\"` to "
+                 ".streamlit/secrets.toml, then reload.")
+        st.stop()
+    if st.session_state.get("auth_ok"):
+        return
+    st.markdown("## SOC Copilot")
+    st.caption("Authentication required")
+    pw = st.text_input("Password", type="password", key="auth_pw",
+                       label_visibility="collapsed", placeholder="Password")
+    if st.button("Sign in", type="primary"):
+        if hmac.compare_digest(pw, expected):
+            st.session_state["auth_ok"] = True
+            st.rerun()
+        st.error("Incorrect password.")
+    st.stop()
+
+
+require_login()
 
 navigation = st.navigation({"Investigate": [PAGES["overview"], PAGES["center"], PAGES["investigation"]],
                             "Explore": [PAGES["alerts"], PAGES["mitre"], PAGES["validation"], PAGES["history"]]})
