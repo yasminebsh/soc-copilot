@@ -61,7 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
     ing.add_argument("--index-pattern", default=os.getenv("WAZUH_INDEX_PATTERN", "wazuh-alerts-*"))
     # Least-privilege by default: a read-only account scoped to wazuh-alerts-*, not admin.
     ing.add_argument("--indexer-user", default=os.getenv("WAZUH_INDEXER_USER", "soc_readonly"))
-    ing.add_argument("--verify-tls", action="store_true", default=_env_bool("WAZUH_VERIFY_TLS"))
+    ing.add_argument("--verify-tls", action="store_true", default=_env_bool("WAZUH_VERIFY_TLS"),
+                     help="Verify the Indexer TLS certificate against the system CA bundle")
+    ing.add_argument("--ca-cert", default=os.getenv("WAZUH_INDEXER_CA", ""),
+                     help="Path to the Indexer root CA (e.g. /etc/wazuh-indexer/certs/root-ca.pem); "
+                          "verifies a self-signed certificate against this CA")
     ing.add_argument("--hours", type=int, default=24,
                      help="Lookback used when there is no checkpoint (or with --ignore-checkpoint)")
     ing.add_argument("--ignore-checkpoint", action="store_true",
@@ -136,7 +140,7 @@ def cmd_ingest(args: argparse.Namespace, store: Store) -> int:
         return 2
     password = os.getenv("WAZUH_INDEXER_PASSWORD") or getpass.getpass("Mot de passe Indexer : ")
     client = IndexerClient(args.indexer_url, args.index_pattern, args.indexer_user, password,
-                           verify_tls=args.verify_tls)
+                           verify_tls=args.verify_tls, ca_cert=(args.ca_cert or None))
     stats = run_ingest(
         store, client, hours=args.hours, min_level=args.min_level, page_size=args.page_size,
         max_alerts=args.max_alerts, overlap_minutes=args.overlap_minutes,

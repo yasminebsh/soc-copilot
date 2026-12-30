@@ -179,15 +179,23 @@ class IndexerClient:
     """Minimal Wazuh Indexer (OpenSearch) client with retry on transient errors."""
 
     def __init__(self, url: str, index_pattern: str, username: str, password: str,
-                 verify_tls: bool = False, timeout: int = 45, retries: int = 2):
+                 verify_tls: bool = False, ca_cert: str | None = None,
+                 timeout: int = 45, retries: int = 2):
         import requests  # imported here so unit tests do not need it
-        if not verify_tls:
+        # requests' session.verify accepts a CA-bundle path, True (system bundle), or False.
+        # A self-signed Wazuh Indexer must be verified against its own root CA (ca_cert),
+        # not the system bundle, so ca_cert takes precedence over the verify_tls flag.
+        if ca_cert:
+            verify: "bool | str" = ca_cert
+        else:
+            verify = bool(verify_tls)
+        if not verify:
             import urllib3
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         self._requests = requests
         self._session = requests.Session()
         self._session.auth = (username, password)
-        self._session.verify = verify_tls
+        self._session.verify = verify
         self.search_url = f"{url.rstrip('/')}/{index_pattern}/_search"
         self.timeout = timeout
         self.retries = retries
